@@ -25,10 +25,27 @@ import { BlinkBlocks } from './BlinkBlocks';
 import { Checkpoint } from './Checkpoint';
 import { Portal } from './Portal';
 import { FlipGravity, FlipScreen, Zoom } from './ScreenTricks';
+import { Laser } from './Laser';
+import { Boulder } from './Boulder';
+import { Dizzy, Ice, Invisible, Lag, Speed } from './Effects';
 import type { Trap } from './Trap';
 
 export function createTrap(scene: GameScene, def: TrapDef): Trap {
   switch (def.type) {
+    case 'laser':
+      return new Laser(scene, def);
+    case 'boulder':
+      return new Boulder(scene, def);
+    case 'invisible':
+      return new Invisible(scene, def);
+    case 'lag':
+      return new Lag(scene, def);
+    case 'dizzy':
+      return new Dizzy(scene, def);
+    case 'speed':
+      return new Speed(scene, def);
+    case 'ice':
+      return new Ice(scene, def);
     case 'checkpoint':
       return new Checkpoint(scene, def);
     case 'arrows':

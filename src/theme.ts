@@ -34,6 +34,16 @@ export const THEMES = {
   fog: { bg: 0xe4e6e8, solid: 0x2b3036 },
   lava: { bg: 0xffc9a3, solid: 0x8f1d06 },
   royal: { bg: 0xf2e2a6, solid: 0x3c1d6e },
+  laser: { bg: 0xffdde3, solid: 0x9e1035 },
+  quarry: { bg: 0xeadfcf, solid: 0x5e4630 },
+  ghost: { bg: 0xe9e4f5, solid: 0x3d3466 },
+  wifi: { bg: 0xd5ecff, solid: 0x0d4a8a },
+  glacier: { bg: 0xdaf4fa, solid: 0x13606f },
+  turbo: { bg: 0xfff0b8, solid: 0x9a3d00 },
+  seasick: { bg: 0xd2f0d8, solid: 0x24603a },
+  mixtape: { bg: 0xf6d6f0, solid: 0x6a1b6a },
+  gauntlet: { bg: 0xe2e2e2, solid: 0x222222 },
+  finale: { bg: 0xffe0b3, solid: 0x7a1f00 },
 } satisfies Record<string, Theme>;
 
 export const MENU_THEME: Theme = THEMES.sky;

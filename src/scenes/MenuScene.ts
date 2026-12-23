@@ -5,11 +5,12 @@ import { platform } from '../platform';
 import { bestDeaths, continueIndex, isCleared, isUnlocked } from '../progress';
 import { hex, MENU_THEME } from '../theme';
 import { drawBackground, setupSharpView } from '../ui/sharp';
+import { addFullscreenButton } from '../ui/fullscreen';
 
-const SLOTS = 30; // 3 rows of 10 — empty slots show "soon"
+const SLOTS = 40; // 4 rows of 10 — empty slots show "soon"
 const COLS = 10;
-const SIZE = 70;
-const GAP = 16;
+const SIZE = 58;
+const GAP = 13;
 const T = MENU_THEME;
 
 export class MenuScene extends Phaser.Scene {
@@ -27,7 +28,8 @@ export class MenuScene extends Phaser.Scene {
 
     // Flat frame: solid band at the top and bottom
     const frame = this.add.graphics().fillStyle(T.solid);
-    frame.fillRect(0, 0, GAME_WIDTH, 32).fillRect(0, GAME_HEIGHT - 64, GAME_WIDTH, 64);
+    // (Extended past the edges: on phones the screen is taller than the menu.)
+    frame.fillRect(0, -300, GAME_WIDTH, 332).fillRect(0, GAME_HEIGHT - 64, GAME_WIDTH, 364);
 
     // Title
     const title = text(GAME_WIDTH / 2, 100, 'TROLL TRAP', 72, hex(T.solid)).setOrigin(0.5);
@@ -43,7 +45,7 @@ export class MenuScene extends Phaser.Scene {
     const startX = GAME_WIDTH / 2 - gridW / 2 + SIZE / 2;
     for (let i = 0; i < SLOTS; i++) {
       const x = startX + (i % COLS) * (SIZE + GAP);
-      const y = 228 + Math.floor(i / COLS) * (SIZE + GAP);
+      const y = 214 + Math.floor(i / COLS) * (SIZE + GAP);
       this.levelButton(i, x, y, text);
     }
 
@@ -68,6 +70,8 @@ export class MenuScene extends Phaser.Scene {
       tip.on('pointerup', () => window.open(platform.tipUrl, '_blank', 'noopener'));
     }
 
+    addFullscreenButton(this, 28, 16, T.bg);
+
     // Ignore held-down key repeats (e.g. Space still held from finishing a level).
     const go = (e: KeyboardEvent) => !e.repeat && this.play(continueIndex());
     this.input.keyboard!.on('keydown-SPACE', go);
@@ -90,13 +94,13 @@ export class MenuScene extends Phaser.Scene {
       parts.push(text(0, 0, 'soon', 14, hex(T.solid), false).setOrigin(0.5).setAlpha(0.45));
     } else if (!unlocked) {
       g.fillStyle(T.solid, 0.3).fillRect(-half, -half, SIZE, SIZE);
-      parts.push(text(0, 0, String(i + 1), 26, hex(T.bg)).setOrigin(0.5));
+      parts.push(text(0, 0, String(i + 1), 22, hex(T.bg)).setOrigin(0.5));
     } else {
       g.fillStyle(T.solid).fillRect(-half, -half, SIZE, SIZE);
       if (current && !cleared) g.lineStyle(4, 0xff8a3d).strokeRect(-half - 6, -half - 6, SIZE + 12, SIZE + 12);
-      parts.push(text(0, cleared ? -8 : 0, String(i + 1), 30, hex(T.bg)).setOrigin(0.5));
+      parts.push(text(0, cleared ? -7 : 0, String(i + 1), 25, hex(T.bg)).setOrigin(0.5));
       const best = bestDeaths(i);
-      if (best !== undefined) parts.push(text(0, 20, `☠ ${best}`, 13, hex(T.bg), false).setOrigin(0.5).setAlpha(0.85));
+      if (best !== undefined) parts.push(text(0, 16, `☠ ${best}`, 12, hex(T.bg), false).setOrigin(0.5).setAlpha(0.85));
     }
 
     const box = this.add.container(x, y, parts);

@@ -28,6 +28,16 @@ import { level27 } from './level27';
 import { level28 } from './level28';
 import { level29 } from './level29';
 import { level30 } from './level30';
+import { level31 } from './level31';
+import { level32 } from './level32';
+import { level33 } from './level33';
+import { level34 } from './level34';
+import { level35 } from './level35';
+import { level36 } from './level36';
+import { level37 } from './level37';
+import { level38 } from './level38';
+import { level39 } from './level39';
+import { level40 } from './level40';
 import type { LevelData } from './types';
 
 /** All levels in play order. To add a level: create levelN.ts and append it here. */
@@ -35,4 +45,5 @@ export const LEVELS: LevelData[] = [
   level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11, level12, level13,
   level14, level15, level16, level17, level18, level19, level20,
   level21, level22, level23, level24, level25, level26, level27, level28, level29, level30,
+  level31, level32, level33, level34, level35, level36, level37, level38, level39, level40,
 ];

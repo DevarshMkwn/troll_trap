@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import { CONTROLS_H, GAME_HEIGHT, GAME_WIDTH } from '../constants';
 
 interface Button {
   x: number;
@@ -14,9 +14,10 @@ export class TouchControls {
   jump = false;
   readonly enabled: boolean;
 
-  private leftBtn: Button = { x: 80, y: GAME_HEIGHT - 75, r: 52 };
-  private rightBtn: Button = { x: 200, y: GAME_HEIGHT - 75, r: 52 };
-  private jumpBtn: Button = { x: GAME_WIDTH - 90, y: GAME_HEIGHT - 80, r: 60 };
+  // In the strip below the game (phones), so the buttons never cover the level.
+  private leftBtn: Button = { x: 78, y: GAME_HEIGHT + CONTROLS_H / 2, r: 48 };
+  private rightBtn: Button = { x: 196, y: GAME_HEIGHT + CONTROLS_H / 2, r: 48 };
+  private jumpBtn: Button = { x: GAME_WIDTH - 90, y: GAME_HEIGHT + CONTROLS_H / 2, r: 50 };
   private icons = new Map<Button, Phaser.GameObjects.Graphics>();
 
   /** Display objects (so the game can put them on the fixed UI camera). */
@@ -25,15 +26,16 @@ export class TouchControls {
   }
 
   constructor(private scene: Phaser.Scene) {
-    this.enabled = scene.sys.game.device.input.touch;
+    this.enabled = scene.sys.game.device.input.touch && CONTROLS_H > 0;
     if (!this.enabled) return;
 
     // Vector shapes (not images) so they're always sharp.
     const draw = (btn: Button, icon: 'left' | 'right' | 'up') => {
       const g = scene.add.graphics().setDepth(100);
-      // Dark see-through buttons: readable on every light, flat theme.
-      g.fillStyle(0x000000, 0.12).fillCircle(btn.x, btn.y, btn.r);
-      g.fillStyle(0x000000, 0.45);
+      // Light buttons on the dark strip.
+      g.fillStyle(0xffffff, 0.14).fillCircle(btn.x, btn.y, btn.r);
+      g.lineStyle(2, 0xffffff, 0.35).strokeCircle(btn.x, btn.y, btn.r);
+      g.fillStyle(0xffffff, 0.85);
       const s = btn.r * 0.38;
       if (icon === 'left') g.fillTriangle(btn.x - s, btn.y, btn.x + s * 0.7, btn.y - s, btn.x + s * 0.7, btn.y + s);
       if (icon === 'right') g.fillTriangle(btn.x + s, btn.y, btn.x - s * 0.7, btn.y - s, btn.x - s * 0.7, btn.y + s);
@@ -54,7 +56,7 @@ export class TouchControls {
       const w = cam.getWorldPoint(p.x, p.y); // screen pixels -> world coordinates
       if (this.hit(w, this.leftBtn)) this.left = true;
       else if (this.hit(w, this.rightBtn)) this.right = true;
-      else if (w.x > GAME_WIDTH / 2 && w.y > 70) this.jump = true; // right half = jump (top strip is for the menu button)
+      else if (w.x > GAME_WIDTH / 2 && w.y > 70) this.jump = true; // right half = jump (top strip is for the HUD buttons)
     }
     for (const [btn, g] of this.icons) {
       const pressed = (btn === this.leftBtn && this.left) || (btn === this.rightBtn && this.right) || (btn === this.jumpBtn && this.jump);

@@ -228,6 +228,8 @@ export interface CheckpointDef extends TrapBase {
   row: number;
   /** Looks and acts exactly like a real checkpoint... until you die and start from the beginning. */
   fake?: boolean;
+  /** Runaway flag: when you enter `zone`, it slides away to this column ("not yet"). Catch it there. */
+  runTo?: number;
 }
 
 export interface ArrowsDef extends TrapBase {
@@ -289,6 +291,70 @@ export interface ZoomDef extends TrapBase {
   factor: number;
 }
 
+export interface LaserDef extends TrapBase {
+  type: 'laser';
+  /** A beam starting in tile (col,row): across `length` tiles to the right (h) or down (v). */
+  col: number;
+  row: number;
+  dir: 'h' | 'v';
+  length: number;
+  /** ms on (deadly), ms off. A thin flickering line warns just before it turns on. */
+  on: number;
+  off: number;
+  /** Where in the cycle it starts, ms. Default 0. Counted from the level start, or from the zone. */
+  offset?: number;
+}
+
+export interface BoulderDef extends TrapBase {
+  type: 'boulder';
+  /** A big rolling ball that appears in tile (col,row) and rolls `dir` along the ground (falls into pits). */
+  col: number;
+  row: number;
+  dir: 'left' | 'right';
+  /** Tiles per second. */
+  speed: number;
+  /** Keep sending another one every this many ms. Default: just one. */
+  every?: number;
+  /** Radius in pixels. Default 22 (jumpable). */
+  radius?: number;
+  /** Don't start on its own without a zone: only when chained from another trap. */
+  manual?: boolean;
+}
+
+export interface InvisibleDef extends TrapBase {
+  type: 'invisible';
+  /** The cat turns invisible (only faint footprints) for this long, ms. 0 = until respawn. Default 5000. */
+  duration?: number;
+}
+
+export interface LagDef extends TrapBase {
+  type: 'lag';
+  /** Your controls arrive this many ms late ("lag spike")... */
+  delay: number;
+  /** ...for this long, ms. */
+  duration: number;
+}
+
+export interface DizzyDef extends TrapBase {
+  type: 'dizzy';
+  /** The view sways from side to side for this long, ms. */
+  duration: number;
+  /** How far it tilts, radians. Default 0.18. */
+  amount?: number;
+}
+
+export interface SpeedDef extends TrapBase {
+  type: 'speed';
+  /** Running speed x this (1.7 = way too fast, 0.5 = slow legs). Lasts until changed or respawn. */
+  factor: number;
+}
+
+export interface IceDef extends TrapBase {
+  type: 'ice';
+  /** Grip on the ground: 1 = normal, 0.1 = ice (slow to start, slow to stop). Lasts until changed or respawn. */
+  grip: number;
+}
+
 export type TrapDef =
   | FallingFloorDef
   | PopSpikesDef
@@ -317,7 +383,14 @@ export type TrapDef =
   | FlipScreenDef
   | PortalDef
   | FlipGravityDef
-  | ZoomDef;
+  | ZoomDef
+  | LaserDef
+  | BoulderDef
+  | InvisibleDef
+  | LagDef
+  | DizzyDef
+  | SpeedDef
+  | IceDef;
 
 export interface LevelData {
   name: string;

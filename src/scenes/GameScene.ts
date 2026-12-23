@@ -11,6 +11,7 @@ import { createTrap } from '../traps';
 import type { Trap } from '../traps/Trap';
 import { TouchControls } from '../ui/TouchControls';
 import { drawBackground, setupSharpView } from '../ui/sharp';
+import { addFullscreenButton } from '../ui/fullscreen';
 import { hex, type Theme } from '../theme';
 
 type State = 'play' | 'dead' | 'won';
@@ -18,6 +19,8 @@ type State = 'play' | 'dead' | 'won';
 export class GameScene extends Phaser.Scene {
   player!: Player;
   door!: Phaser.Physics.Arcade.Image;
+  /** Every solid '#' tile (for traps that roll or bounce along the terrain). */
+  blocks!: Phaser.Physics.Arcade.StaticGroup;
 
   private levelIndex = 0;
 
@@ -33,6 +36,7 @@ export class GameScene extends Phaser.Scene {
   private worldH = GAME_HEIGHT;
   private refreshView!: () => void;
   private menuBtn!: Phaser.GameObjects.Container;
+  private fullscreenBtn?: Phaser.GameObjects.Container;
   private hintText?: Phaser.GameObjects.Text;
   private deaths = 0;
   private spawn = { x: 0, y: 0 };
@@ -79,6 +83,19 @@ export class GameScene extends Phaser.Scene {
   private fakeCp = false;
   /** No teleporting again until this time (so portals can't ping-pong). */
   private teleportUntil = 0;
+  /** Invisible cat (invisible trap) until this time. */
+  private invisUntil = 0;
+  private lastPrint = 0;
+  /** Inputs arrive `lagDelay` ms late until `lagUntil` (lag trap). */
+  private lagDelay = 0;
+  private lagUntil = 0;
+  private lagBuf: { t: number; left: boolean; right: boolean; held: boolean; pressed: boolean }[] = [];
+  private lagOut = { left: false, right: false, held: false };
+  /** Swaying view (dizzy trap). */
+  private dizzyStart = 0;
+  private dizzyUntil = 0;
+  private dizzyAmount = 0;
+  private dizzyActive = false;
 
   constructor() {
     super('Game');
@@ -99,6 +116,11 @@ export class GameScene extends Phaser.Scene {
     this.zoomFactor = 1;
     this.fakeCp = false;
     this.teleportUntil = 0;
+    this.invisUntil = 0;
+    this.lagUntil = 0;
+    this.lagBuf = [];
+    this.dizzyUntil = 0;
+    this.dizzyActive = false;
     this.windX = 0;
     this.fakeWinTimers = [];
     this.spikeHits = [];
@@ -121,7 +143,7 @@ export class GameScene extends Phaser.Scene {
 
     // Build the level from the tile grid. Terrain is drawn as one flat shape (no seams between
     // tiles); each '#' also gets an invisible solid body for collisions.
-    const blocks = this.physics.add.staticGroup();
+    const blocks = (this.blocks = this.physics.add.staticGroup());
     const terrain = this.add.graphics().setDepth(2).fillStyle(this.theme.solid);
     this.level.tiles.forEach((line, row) => {
       [...line].forEach((ch, col) => {
@@ -235,6 +257,7 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number) {
     this.touch.update();
     this.input2.update();
+    this.applyLag();
     const reversed = this.state === 'play' && this.time.now < this.reverseUntil;
     const status: string[] = [];
     if (reversed) {
@@ -248,6 +271,11 @@ export class GameScene extends Phaser.Scene {
       else status.push(`UPSIDE DOWN  ${((this.screenFlipUntil - this.time.now) / 1000).toFixed(1)}`);
     }
     if (this.flipped) status.push('GRAVITY FLIPPED');
+    if (this.state === 'play' && this.time.now < this.invisUntil) status.push('INVISIBLE');
+    if (this.state === 'play' && this.time.now < this.lagUntil) status.push('LAG');
+    if (this.player.speedFactor > 1) status.push('TOO FAST');
+    else if (this.player.speedFactor < 1) status.push('SLOW LEGS');
+    if (this.player.grip < 1) status.push('SLIPPERY');
     if (this.gravityFactor < 1) status.push('LOW GRAVITY');
     else if (this.gravityFactor > 1) status.push('HEAVY');
     const wind = this.currentWind();
@@ -256,6 +284,8 @@ export class GameScene extends Phaser.Scene {
     this.updateWindStreaks(wind);
     this.hudReverse.setText(status.join('   ·   ')).setVisible(status.length > 0);
     if (this.dark.visible) this.dark.setPosition(this.player.x, this.player.y);
+    this.updateInvisible();
+    this.updateDizzy();
 
     if (this.state === 'play') {
       this.player.tick(this.input2, time, delta / 1000);
@@ -310,6 +340,7 @@ export class GameScene extends Phaser.Scene {
    */
   private setupCameras() {
     const ui: Phaser.GameObjects.GameObject[] = [this.hudLevel, this.hudDeaths, this.hudReverse, this.hudTip, this.menuBtn, this.winBox, ...this.touch.objects];
+    if (this.fullscreenBtn) ui.push(this.fullscreenBtn);
     if (this.hintText) ui.push(this.hintText);
 
     const world = this.cameras.main;
@@ -393,6 +424,87 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     if (instant) cam.setZoom(view.zoom * factor);
     else this.tweens.add({ targets: cam, zoom: view.zoom * factor, duration: 600, ease: 'Sine.InOut' });
+  }
+
+  /** The cat turns invisible for `ms` (0 = until respawn); it leaves faint footprints. */
+  setInvisible(ms: number) {
+    this.invisUntil = ms > 0 ? this.time.now + ms : Infinity;
+    this.puff(this.player.x, this.player.y, 14);
+  }
+
+  private updateInvisible() {
+    const invisible = this.state === 'play' && this.time.now < this.invisUntil;
+    this.player.setAlpha(invisible ? 0 : 1);
+    if (!invisible || this.time.now - this.lastPrint < 130) return;
+    this.lastPrint = this.time.now;
+    const b = this.player.arcadeBody;
+    const grounded = b.blocked.down || b.touching.down || b.blocked.up;
+    if (grounded && Math.abs(b.velocity.x) < 20) return;
+    const y = grounded ? (this.flipped ? b.top + 2 : b.bottom - 2) : b.center.y;
+    const dot = this.add.rectangle(b.center.x, y, grounded ? 7 : 5, grounded ? 3 : 5, this.theme.solid, grounded ? 0.7 : 0.35).setDepth(4);
+    this.cameras.getCamera('ui')?.ignore(dot);
+    this.tweens.add({ targets: dot, alpha: 0, duration: 900, onComplete: () => dot.destroy() });
+  }
+
+  /** Controls arrive `delay` ms late, for `ms`. */
+  setLag(delay: number, ms: number) {
+    this.lagDelay = delay;
+    this.lagUntil = this.time.now + ms;
+    this.lagBuf = [];
+    this.lagOut = { left: this.input2.left, right: this.input2.right, held: this.input2.jumpHeld };
+  }
+
+  private applyLag() {
+    const now = this.time.now;
+    if (this.state !== 'play' || now >= this.lagUntil) {
+      this.lagBuf.length = 0;
+      return;
+    }
+    const i = this.input2;
+    this.lagBuf.push({ t: now, left: i.left, right: i.right, held: i.jumpHeld, pressed: i.jumpPressed });
+    let pressed = false;
+    while (this.lagBuf.length && this.lagBuf[0].t <= now - this.lagDelay) {
+      const e = this.lagBuf.shift()!;
+      this.lagOut = { left: e.left, right: e.right, held: e.held };
+      pressed ||= e.pressed;
+    }
+    i.left = this.lagOut.left;
+    i.right = this.lagOut.right;
+    i.jumpHeld = this.lagOut.held;
+    i.jumpPressed = pressed;
+  }
+
+  /** The view sways side to side for `ms`. */
+  setDizzy(ms: number, amount: number) {
+    this.dizzyStart = this.time.now;
+    this.dizzyUntil = this.time.now + ms;
+    this.dizzyAmount = amount;
+    this.dizzyActive = true;
+  }
+
+  private updateDizzy() {
+    if (!this.dizzyActive) return;
+    const now = this.time.now;
+    const base = this.screenFlipped ? Math.PI : 0;
+    if (now >= this.dizzyUntil) {
+      this.dizzyActive = false;
+      this.cameras.main.setRotation(base);
+      return;
+    }
+    // Eases in and out so it doesn't snap.
+    const env = Math.min(1, (now - this.dizzyStart) / 700, (this.dizzyUntil - now) / 700);
+    const t = (now - this.dizzyStart) / 1000;
+    this.cameras.main.setRotation(base + this.dizzyAmount * env * Math.sin(t * Math.PI * 1.2));
+  }
+
+  /** Running speed x factor (speed trap). */
+  setSpeed(factor: number) {
+    this.player.speedFactor = factor;
+  }
+
+  /** Ground grip (ice trap): 1 = normal. */
+  setGrip(grip: number) {
+    this.player.grip = grip;
   }
 
   /** Respawn here from now on (checkpoint). */
@@ -524,6 +636,7 @@ export class GameScene extends Phaser.Scene {
     btn.on('pointerover', () => btn.setScale(1.1));
     btn.on('pointerout', () => btn.setScale(1));
     btn.on('pointerup', () => this.openPause());
+    this.fullscreenBtn = addFullscreenButton(this, GAME_WIDTH - 72, 16, this.theme.bg);
   }
 
   /** Pause screen (resume / skip level / level select). After a win the button just goes to the menu. */
@@ -620,6 +733,14 @@ export class GameScene extends Phaser.Scene {
     this.setWind(0);
     this.unflipScreen(true);
     this.tweens.killTweensOf(this.cameras.main);
+    this.invisUntil = 0;
+    this.lagUntil = 0;
+    this.lagBuf = [];
+    this.dizzyActive = false;
+    this.dizzyUntil = 0;
+    this.cameras.main.setRotation(0);
+    this.setSpeed(1);
+    this.setGrip(1);
     this.setZoomFactor(1, true);
     this.hideFakeWin();
     // Door first, so traps that move the door (patrols) start from home.

@@ -33,6 +33,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private appliedWind = 0;
   /** Gravity points up (flipGravity trap): the ceiling is the floor. */
   private flipped = false;
+  /** Running speed multiplier (speed trap). */
+  speedFactor = 1;
+  /** Grip on the ground: 1 = normal, small = ice (ice trap). */
+  grip = 1;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'player', 'idle');
@@ -71,11 +75,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // flung by a spring: keep the launch speed
     } else if (dir !== 0) {
       const turning = vx !== 0 && Math.sign(vx) !== dir;
-      const accel = (grounded ? ACCEL_GROUND : ACCEL_AIR) * (turning ? 1.6 : 1);
-      vx = approach(vx, dir * RUN_SPEED, accel * dtSec);
+      const accel = (grounded ? ACCEL_GROUND * this.grip : ACCEL_AIR) * (turning ? 1.6 : 1);
+      vx = approach(vx, dir * RUN_SPEED * this.speedFactor, accel * dtSec);
       this.setFlipX(dir < 0);
     } else {
-      vx = approach(vx, 0, (grounded ? DECEL_GROUND : DECEL_AIR) * dtSec);
+      vx = approach(vx, 0, (grounded ? DECEL_GROUND * this.grip : DECEL_AIR) * dtSec);
     }
     body.setVelocityX(vx + this.wind);
     this.appliedWind = this.wind;
