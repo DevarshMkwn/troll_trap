@@ -20,6 +20,8 @@ export class TouchControls {
   private rightBtn: Button = { x: 0, y: 0, r: 48 };
   private jumpBtn: Button = { x: 0, y: 0, r: 50 };
   private icons = new Map<Button, Phaser.GameObjects.Graphics>();
+  /** Other buttons in the strip (menu, fullscreen): touching them must not count as a jump. */
+  readonly exclude: Button[] = [];
   private kinds = new Map<Button, 'left' | 'right' | 'up'>();
 
   /** Display objects (so the game can put them on the fixed UI camera). */
@@ -69,6 +71,7 @@ export class TouchControls {
       const w = cam.getWorldPoint(p.x, p.y); // screen pixels -> world coordinates
       if (this.hit(w, this.leftBtn)) this.left = true;
       else if (this.hit(w, this.rightBtn)) this.right = true;
+      else if (this.exclude.some((b) => this.hit(w, b))) continue;
       else if (w.x > view.w / 2 && w.y > 70) this.jump = true; // right half = jump (top strip is for the HUD buttons)
     }
     for (const [btn, g] of this.icons) {

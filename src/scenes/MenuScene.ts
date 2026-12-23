@@ -70,14 +70,21 @@ export class MenuScene extends Phaser.Scene {
 
     // "Support the dev" link (web builds only, when a tip URL is configured).
     if (platform.tipUrl) {
-      const tip = text(right - 16, 16, '♥ Support the dev', 16, hex(T.bg)).setOrigin(1, 0.5);
+      // (Phones: on the bottom band, away from the top edge where iPhone Safari takes taps.)
+      const tip = text(right - 16, touch ? GAME_HEIGHT - 32 : 16, '♥ Support the dev', touch ? 20 : 16, hex(T.bg)).setOrigin(1, 0.5);
       tip.setInteractive({ useHandCursor: true });
       tip.on('pointerover', () => tip.setAlpha(0.75));
       tip.on('pointerout', () => tip.setAlpha(1));
       tip.on('pointerup', () => window.open(platform.tipUrl, '_blank', 'noopener'));
     }
 
-    addFullscreenButton(this, left + 28, 16, T.bg);
+    const fs = addFullscreenButton(this, touch ? left + 80 : left + 28, touch ? GAME_HEIGHT - 32 : 16, T.bg);
+    if (fs && touch) {
+      // Bigger for thumbs.
+      fs.setSize(64, 64);
+      (fs.input!.hitArea as Phaser.Geom.Rectangle).setSize(64, 64);
+      (fs.list[0] as Phaser.GameObjects.Graphics).setScale(1.5);
+    }
 
     // Ignore held-down key repeats (e.g. Space still held from finishing a level).
     const go = (e: KeyboardEvent) => !e.repeat && this.play(continueIndex());

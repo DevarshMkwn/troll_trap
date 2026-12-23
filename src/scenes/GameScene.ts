@@ -375,8 +375,24 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBounds(-ex / 2, -ey / 2, this.worldW + ex, this.worldH + ey);
 
     const cx = view.w / 2;
-    this.menuBtn.x = view.w - 28;
-    this.fullscreenBtn?.setX(view.w - 72);
+    if (this.touch.enabled) {
+      // Phones: in the controls strip, big and away from the screen's rounded corners (and from
+      // the top edge, where iPhone Safari takes taps to show its toolbar).
+      const y = view.h - CONTROLS_H / 2;
+      this.menuBtn.setPosition(cx + 45, y);
+      this.fullscreenBtn?.setPosition(cx - 45, y);
+      this.touch.exclude.length = 0;
+      for (const b of [this.menuBtn, this.fullscreenBtn]) {
+        if (!b) continue;
+        b.setSize(64, 64);
+        (b.input!.hitArea as Phaser.Geom.Rectangle).setSize(64, 64);
+        (b.list[0] as Phaser.GameObjects.Graphics).setScale(1.5);
+        this.touch.exclude.push({ x: b.x, y: b.y, r: 32 });
+      }
+    } else {
+      this.menuBtn.x = view.w - 28;
+      this.fullscreenBtn?.setX(view.w - 72);
+    }
     this.hudReverse.x = cx;
     this.hudTip.x = cx;
     if (this.hintText) this.hintText.x = cx;
