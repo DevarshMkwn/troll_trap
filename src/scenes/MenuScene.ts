@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE } from '../constants';
 import { LEVELS } from '../levels';
+import { platform } from '../platform';
 import { bestDeaths, continueIndex, isCleared, isUnlocked } from '../progress';
 import { hex, MENU_THEME } from '../theme';
 import { drawBackground, setupSharpView } from '../ui/sharp';
@@ -57,6 +58,15 @@ export class MenuScene extends Phaser.Scene {
       false,
     ).setOrigin(0.5);
     this.tweens.add({ targets: prompt, alpha: 0.45, duration: 900, yoyo: true, repeat: -1 });
+
+    // "Support the dev" link (web builds only, when a tip URL is configured).
+    if (platform.tipUrl) {
+      const tip = text(GAME_WIDTH - 16, 16, '♥ Support the dev', 16, hex(T.bg)).setOrigin(1, 0.5);
+      tip.setInteractive({ useHandCursor: true });
+      tip.on('pointerover', () => tip.setAlpha(0.75));
+      tip.on('pointerout', () => tip.setAlpha(1));
+      tip.on('pointerup', () => window.open(platform.tipUrl, '_blank', 'noopener'));
+    }
 
     // Ignore held-down key repeats (e.g. Space still held from finishing a level).
     const go = (e: KeyboardEvent) => !e.repeat && this.play(continueIndex());

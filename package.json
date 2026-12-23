@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:crazygames": "tsc --noEmit && vite build --mode crazygames --outDir dist-crazygames",
+    "release": "npm run build && npm run build:crazygames && node scripts/package.mjs",
     "preview": "vite preview --host"
   },
   "dependencies": {

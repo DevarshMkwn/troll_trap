@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE, TILE, view } from '../constants';
 import { InputState } from '../input/InputState';
 import { LEVELS } from '../levels';
+import { platform } from '../platform';
+import { SKIP_AFTER_DEATHS } from './PauseScene';
 import { completeLevel, continueIndex } from '../progress';
 import type { LevelData } from '../levels/types';
 import { Player } from '../objects/Player';
@@ -47,6 +49,8 @@ export class GameScene extends Phaser.Scene {
   private burst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private debris!: Phaser.GameObjects.Particles.ParticleEmitter;
   private hudReverse!: Phaser.GameObjects.Text;
+  /** One-off tips over the level, e.g. "Stuck? Pause to skip this level". */
+  private hudTip!: Phaser.GameObjects.Text;
   /** Static spikes from the grid: '^' kill, 'h' are harmless look-alikes. */
   private spikeHits: Phaser.Geom.Rectangle[] = [];
   private fakeSpikeHits: Phaser.Geom.Rectangle[] = [];
@@ -213,8 +217,12 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.game.events.off('zoom-changed', rezoom));
 
     this.input.keyboard!.on('keydown-R', () => this.state === 'play' && this.killPlayer());
-    this.input.keyboard!.on('keydown-ESC', () => this.goToMenu());
+    this.input.keyboard!.on('keydown-ESC', () => this.openPause());
     this.input.keyboard!.on('keydown-M', () => this.goToMenu());
+    // Back from the pause screen: playing again.
+    this.events.off('resume', this.onResume, this);
+    this.events.on('resume', this.onResume, this);
+    platform.gameplayStart();
     // Developer shortcut while testing: number keys jump straight to a level.
     if (import.meta.env.DEV) {
       this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
@@ -259,10 +267,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       const bounds = this.player.getBounds();
       for (const trap of this.traps) trap.update(bounds, false);
-      if (this.state === 'won' && this.input2.jumpPressed) {
-        if (this.levelIndex + 1 < LEVELS.length) this.scene.restart({ index: this.levelIndex + 1 });
-        else this.goToMenu();
-      }
+      if (this.state === 'won' && this.input2.jumpPressed) this.nextLevel();
     }
   }
 
@@ -287,6 +292,9 @@ export class GameScene extends Phaser.Scene {
     this.state = 'dead';
     this.deaths++;
     this.updateHud(true);
+    if (platform.hasAds && this.deaths === SKIP_AFTER_DEATHS && this.levelIndex < LEVELS.length - 1) {
+      this.showTip(`Stuck? ${this.touch.enabled ? 'Tap the menu button' : 'Press ESC'} to skip this level`);
+    }
     this.burst.explode(28, this.player.x, Math.min(this.player.y, this.worldH - 10));
     this.player.kill();
     this.cameras.main.shake(180, 0.012);
@@ -301,7 +309,7 @@ export class GameScene extends Phaser.Scene {
    * and only draws the HUD, menu button, win box, hint and touch buttons.
    */
   private setupCameras() {
-    const ui: Phaser.GameObjects.GameObject[] = [this.hudLevel, this.hudDeaths, this.hudReverse, this.menuBtn, this.winBox, ...this.touch.objects];
+    const ui: Phaser.GameObjects.GameObject[] = [this.hudLevel, this.hudDeaths, this.hudReverse, this.hudTip, this.menuBtn, this.winBox, ...this.touch.objects];
     if (this.hintText) ui.push(this.hintText);
 
     const world = this.cameras.main;
@@ -491,6 +499,7 @@ export class GameScene extends Phaser.Scene {
     this.hudReverse = this.text(GAME_WIDTH / 2, 16, '', 18, c).setOrigin(0.5).setDepth(51).setVisible(false);
     // Outlined, so it stays readable over gaps in the ceiling (and an upside-down view).
     for (const t of [this.hudLevel, this.hudDeaths, this.hudReverse]) t.setStroke(hex(this.theme.solid), 5);
+    this.hudTip = this.text(GAME_WIDTH / 2, 62, '', 20, c).setOrigin(0.5).setDepth(51).setStroke(hex(this.theme.solid), 6).setVisible(false);
     this.updateHud(false);
   }
 
@@ -514,12 +523,47 @@ export class GameScene extends Phaser.Scene {
     btn.setInteractive({ useHandCursor: true });
     btn.on('pointerover', () => btn.setScale(1.1));
     btn.on('pointerout', () => btn.setScale(1));
-    btn.on('pointerup', () => this.goToMenu());
+    btn.on('pointerup', () => this.openPause());
+  }
+
+  /** Pause screen (resume / skip level / level select). After a win the button just goes to the menu. */
+  private openPause() {
+    if (this.leaving || this.scene.isPaused()) return;
+    if (this.state === 'won') return this.goToMenu();
+    platform.gameplayStop();
+    this.scene.launch('Pause', { index: this.levelIndex, deaths: this.deaths, theme: this.theme });
+    this.scene.pause();
+  }
+
+  private onResume() {
+    platform.gameplayStart();
+  }
+
+  private showTip(str: string) {
+    this.tweens.killTweensOf(this.hudTip);
+    this.hudTip.setText(str).setAlpha(1).setVisible(true);
+    this.tweens.add({ targets: this.hudTip, alpha: 0, delay: 3500, duration: 600, onComplete: () => this.hudTip.setVisible(false) });
+  }
+
+  /** On to the next level, with an ad break in between (the portal decides how often one plays). */
+  private nextLevel() {
+    if (this.leaving) return;
+    this.leaving = true;
+    const go = () => {
+      if (this.levelIndex + 1 < LEVELS.length) this.scene.restart({ index: this.levelIndex + 1 });
+      else {
+        this.leaving = false;
+        this.goToMenu();
+      }
+    };
+    if (this.levelIndex + 1 < LEVELS.length) void platform.midgame().then(go);
+    else go();
   }
 
   private goToMenu() {
     if (this.leaving) return;
     this.leaving = true;
+    platform.gameplayStop();
     this.cameras.main.fadeOut(160, ...rgb(this.theme.solid));
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Menu'));
   }
@@ -551,6 +595,7 @@ export class GameScene extends Phaser.Scene {
     this.fakeWinTimers = [];
     this.winTitle.setText('LEVEL COMPLETE');
     this.state = 'won';
+    platform.gameplayStop();
     this.player.arcadeBody.stop();
     this.player.arcadeBody.enable = false;
     this.winDeaths.setText(this.deaths === 0 ? 'Zero deaths?! Suspicious.' : `You died ${this.deaths} time${this.deaths === 1 ? '' : 's'}`);
