@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE, TILE, view } from '../constants';
+import { CONTROLS_H, GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE, TILE, view } from '../constants';
 import { InputState } from '../input/InputState';
 import { LEVELS } from '../levels';
 import { platform } from '../platform';
@@ -178,6 +178,8 @@ export class GameScene extends Phaser.Scene {
       });
     });
 
+    this.drawOutside();
+
     this.door = this.physics.add
       .image(this.doorHome.x, this.doorHome.y, 'door')
       .setScale(SPRITE_SCALE)
@@ -213,7 +215,7 @@ export class GameScene extends Phaser.Scene {
     // Lights-out overlay: a huge dark sheet with a soft hole that follows the cat.
     // Wind streaks: thin dashes drifting across the view while the wind blows.
     this.windStreaks = this.add.particles(0, 0, 'dot', {
-      x: { min: 0, max: GAME_WIDTH },
+      x: { min: 0, max: view.w },
       y: { min: 40, max: GAME_HEIGHT - 20 },
       lifespan: 700,
       scaleX: SPRITE_SCALE * 4,
@@ -234,7 +236,11 @@ export class GameScene extends Phaser.Scene {
     this.showHint();
     this.setupCameras();
     // The sharp view resets the zoom when the window changes size; put the zoom trap back on top.
-    const rezoom = () => this.cameras.main.setZoom(view.zoom * this.zoomFactor);
+    // (and re-fit the view to the new screen shape).
+    const rezoom = () => {
+      this.cameras.main.setZoom(view.zoom * this.zoomFactor);
+      this.layoutView();
+    };
     this.game.events.on('zoom-changed', rezoom);
     this.events.once('shutdown', () => this.game.events.off('zoom-changed', rezoom));
 
@@ -345,7 +351,7 @@ export class GameScene extends Phaser.Scene {
 
     const world = this.cameras.main;
     world.setName('world');
-    world.setBounds(0, 0, this.worldW, this.worldH);
+
     world.startFollow(this.player, true, 0.12, 0.12);
     world.centerOn(this.spawn.x, this.spawn.y);
     world.ignore(ui);
@@ -353,6 +359,56 @@ export class GameScene extends Phaser.Scene {
     const uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
     uiCam.ignore(this.children.list.filter((o) => !ui.includes(o)));
     this.refreshView();
+    this.layoutView();
+  }
+
+  /**
+   * Fit everything to the screen's shape. The camera may scroll past the level's edges only as far
+   * as needed to fill a screen that's wider or taller than the level (the level stays centred),
+   * and the HUD and touch buttons go to the real screen edges.
+   */
+  private layoutView() {
+    const visW = view.w;
+    const visH = view.h - CONTROLS_H;
+    const ex = Math.max(0, visW - this.worldW);
+    const ey = Math.max(0, visH - this.worldH);
+    this.cameras.main.setBounds(-ex / 2, -ey / 2, this.worldW + ex, this.worldH + ey);
+
+    const cx = view.w / 2;
+    this.menuBtn.x = view.w - 28;
+    this.fullscreenBtn?.setX(view.w - 72);
+    this.hudReverse.x = cx;
+    this.hudTip.x = cx;
+    if (this.hintText) this.hintText.x = cx;
+    this.winBox.setPosition(cx, visH / 2 - 30);
+    this.touch.layout();
+  }
+
+  /**
+   * Solid wall colour around the level, so screens bigger than the level never show empty space.
+   * Above the ceiling and below the floor it only continues solid tiles: holes stay holes.
+   */
+  private drawOutside() {
+    const T = this.level.tiles;
+    const cols = T[0].length;
+    const rows = T.length;
+    const B = 4000;
+    const g = this.add.graphics().setDepth(2).fillStyle(this.theme.solid);
+    const solid = (r: number, c: number) => T[r][c] === '#' || T[r][c] === 'F';
+    for (const [r, y] of [[0, -B], [rows - 1, this.worldH]]) {
+      let run = -1;
+      for (let c = 0; c <= cols; c++) {
+        const s = c < cols && solid(r, c);
+        if (s && run < 0) run = c;
+        if (!s && run >= 0) {
+          g.fillRect(run * TILE, y, (c - run) * TILE, B);
+          run = -1;
+        }
+      }
+    }
+    // Walls left and right of the level, top to bottom.
+    g.fillRect(-B, -B, B, this.worldH + 2 * B);
+    g.fillRect(this.worldW, -B, B, this.worldH + 2 * B);
   }
 
   /** True once the trap with this id has fired (and the level hasn't reset since). */

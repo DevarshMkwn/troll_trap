@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE } from '../constants';
+import { GAME_HEIGHT, GAME_WIDTH, SPRITE_SCALE, view } from '../constants';
 import { LEVELS } from '../levels';
 import { platform } from '../platform';
 import { bestDeaths, continueIndex, isCleared, isUnlocked } from '../progress';
@@ -28,8 +28,15 @@ export class MenuScene extends Phaser.Scene {
 
     // Flat frame: solid band at the top and bottom
     const frame = this.add.graphics().fillStyle(T.solid);
-    // (Extended past the edges: on phones the screen is taller than the menu.)
-    frame.fillRect(0, -300, GAME_WIDTH, 332).fillRect(0, GAME_HEIGHT - 64, GAME_WIDTH, 364);
+    // (Extended far past the edges: the screen can be wider or taller than the menu.)
+    frame.fillRect(-4000, -4000, GAME_WIDTH + 8000, 4032).fillRect(-4000, GAME_HEIGHT - 64, GAME_WIDTH + 8000, 4064);
+    // The real screen edges, in menu coordinates (the 960x544 menu sits in the middle).
+    const left = GAME_WIDTH / 2 - view.w / 2;
+    const right = GAME_WIDTH / 2 + view.w / 2;
+    // Screen changed shape (rotated, resized, fullscreen): lay the menu out again.
+    const relayout = () => this.scene.restart();
+    this.game.events.on('zoom-changed', relayout);
+    this.events.once('shutdown', () => this.game.events.off('zoom-changed', relayout));
 
     // Title
     const title = text(GAME_WIDTH / 2, 100, 'TROLL TRAP', 72, hex(T.solid)).setOrigin(0.5);
@@ -63,14 +70,14 @@ export class MenuScene extends Phaser.Scene {
 
     // "Support the dev" link (web builds only, when a tip URL is configured).
     if (platform.tipUrl) {
-      const tip = text(GAME_WIDTH - 16, 16, '♥ Support the dev', 16, hex(T.bg)).setOrigin(1, 0.5);
+      const tip = text(right - 16, 16, '♥ Support the dev', 16, hex(T.bg)).setOrigin(1, 0.5);
       tip.setInteractive({ useHandCursor: true });
       tip.on('pointerover', () => tip.setAlpha(0.75));
       tip.on('pointerout', () => tip.setAlpha(1));
       tip.on('pointerup', () => window.open(platform.tipUrl, '_blank', 'noopener'));
     }
 
-    addFullscreenButton(this, 28, 16, T.bg);
+    addFullscreenButton(this, left + 28, 16, T.bg);
 
     // Ignore held-down key repeats (e.g. Space still held from finishing a level).
     const go = (e: KeyboardEvent) => !e.repeat && this.play(continueIndex());

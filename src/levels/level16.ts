@@ -87,6 +87,7 @@ export const level16: LevelData = {
       col: 82,
       row: 14,
       length: 4,
+      revealAfterFall: true,
       say: 'oh.',
     },
     {

@@ -47,6 +47,7 @@ export const level9: LevelData = {
       col: 18,
       row: 14,
       length: 5,
+      revealAfterFall: true,
       say: '...huh?',
     },
     {
@@ -56,6 +57,7 @@ export const level9: LevelData = {
       col: 24,
       row: 14,
       length: 4,
+      revealAfterFall: true,
       say: 'trust issues?',
     },
     {

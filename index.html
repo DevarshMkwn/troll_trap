@@ -15,10 +15,18 @@
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #111218; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
       #game { width: 100%; height: 100%; }
+      /* Phones held upright: the game is landscape, so ask to turn the phone. */
+      #rotate { display: none; position: fixed; inset: 0; z-index: 5; background: #2d5c86; color: #bfe1f5;
+        flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center;
+        font: 600 20px "Segoe UI", Helvetica, Arial, sans-serif; }
+      #rotate .phone { width: 46px; height: 80px; border: 5px solid #bfe1f5; border-radius: 9px; animation: turn 1.6s ease-in-out infinite; }
+      @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="rotate"><div class="phone"></div>Turn your phone sideways to play</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

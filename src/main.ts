@@ -4,7 +4,7 @@ import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
 import { platform } from './platform';
-import { GAME_WIDTH, SCREEN_HEIGHT, computeZoom, view } from './constants';
+import { computeView, view } from './constants';
 
 // The portal SDK (if this build has one) loads first; it never blocks the game for long.
 void platform.init().then(start);
@@ -13,8 +13,8 @@ function start() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: Math.round(GAME_WIDTH * view.zoom),
-    height: Math.round(SCREEN_HEIGHT * view.zoom),
+    width: view.pw,
+    height: view.ph,
     backgroundColor: '#151722',
     antialias: true,
     scale: {
@@ -44,10 +44,10 @@ function start() {
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
-      const z = computeZoom();
-      if (Math.abs(z - view.zoom) < 0.01) return;
-      view.zoom = z;
-      game.scale.setGameSize(Math.round(GAME_WIDTH * z), Math.round(SCREEN_HEIGHT * z));
+      const v = computeView();
+      if (v.pw === view.pw && v.ph === view.ph) return;
+      Object.assign(view, v);
+      game.scale.setGameSize(v.pw, v.ph);
       game.events.emit('zoom-changed');
     }, 150);
   });

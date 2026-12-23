@@ -123,6 +123,7 @@ export const level20: LevelData = {
       col: 106,
       row: 14,
       length: 4,
+      revealAfterFall: true,
     },
     {
       // Swapped controls for the platform ride.

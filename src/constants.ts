@@ -14,20 +14,24 @@ export const SCREEN_HEIGHT = GAME_HEIGHT + CONTROLS_H;
 export const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 
 /**
- * How many real screen pixels one world pixel gets. The canvas is rendered at the
- * device's true resolution (window size x devicePixelRatio) and the camera zooms in,
- * so nothing is stretched by the browser — that's what keeps everything sharp.
+ * The canvas always fills the whole window, rendered at the device's true resolution
+ * (window size x devicePixelRatio), and the cameras zoom in, so nothing is stretched by the
+ * browser — that's what keeps everything sharp.
+ *
+ * `zoom` = real screen pixels per world pixel, chosen so the 960x544 game area (plus the
+ * touch strip) always fits. Whatever room is left over is extra view: wider screens see more
+ * of the level to the sides, taller ones more ceiling and floor.
+ * `w`/`h` = the whole screen size in world pixels (at least 960 x SCREEN_HEIGHT).
  */
-export function computeZoom() {
+export function computeView() {
   const dpr = window.devicePixelRatio || 1;
-  const z = Math.min(
-    (window.innerWidth * dpr) / GAME_WIDTH,
-    (window.innerHeight * dpr) / SCREEN_HEIGHT,
-  );
-  return Math.max(0.5, Math.min(z, 4));
+  const pw = Math.max(1, Math.round(window.innerWidth * dpr));
+  const ph = Math.max(1, Math.round(window.innerHeight * dpr));
+  const zoom = Math.max(0.5, Math.min(Math.min(pw / GAME_WIDTH, ph / SCREEN_HEIGHT), 4));
+  return { zoom, pw, ph, w: pw / zoom, h: ph / zoom };
 }
 
-export const view = { zoom: computeZoom() };
+export const view = computeView();
 
 /** Textures are drawn this many times bigger than their world size, then shown scaled down. */
 export const TEX_RES = Math.min(4, Math.max(2, Math.ceil(view.zoom)));

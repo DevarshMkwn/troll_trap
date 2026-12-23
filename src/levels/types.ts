@@ -119,6 +119,11 @@ export interface HiddenBlockDef extends TrapBase {
   row: number;
   /** Width in tiles. Default 1. */
   length?: number;
+  /**
+   * For invisible bridges over pits: once you've fallen into the pit next to it, it stays faintly
+   * visible (with a hint), so the trick can be solved after it got you once.
+   */
+  revealAfterFall?: boolean;
 }
 
 export interface SpringDef extends TrapBase {

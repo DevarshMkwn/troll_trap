@@ -34,7 +34,7 @@ export class PauseScene extends Phaser.Scene {
     const T = data.theme;
     const bg = hex(T.bg);
 
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH * 3, GAME_HEIGHT * 3, T.solid, 0.55); // whole screen, strip too
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 20000, 20000, T.solid, 0.55); // the whole screen, whatever its shape
     const w = 400;
     const canSkip = platform.hasAds && data.deaths >= SKIP_AFTER_DEATHS && data.index < LEVELS.length - 1;
     const h = canSkip ? 300 : 230;

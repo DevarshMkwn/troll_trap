@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT, GAME_HEIGHT, GAME_WIDTH, SCREEN_HEIGHT, view } from '../constants';
+import { CONTROLS_H, FONT, GAME_HEIGHT, GAME_WIDTH, view } from '../constants';
 
 /**
  * Makes a scene render sharp at the screen's real resolution (camera zoom instead of
@@ -8,16 +8,18 @@ import { FONT, GAME_HEIGHT, GAME_WIDTH, SCREEN_HEIGHT, view } from '../constants
 export function setupSharpView(scene: Phaser.Scene) {
   const texts: Phaser.GameObjects.Text[] = [];
 
-  // Every camera gets the same zoom. A camera named 'world' follows the player (it scrolls) and
-  // only covers the game area (on phones the touch-button strip sits below it). The 'ui' camera
-  // shows the whole screen from the top (HUD at the top, buttons in the strip); other cameras
-  // (menus) keep the 960x544 screen area centred.
+  // Every camera fills the screen with the same zoom. A camera named 'world' follows the player
+  // (it scrolls); on phones it stops above the touch-button strip. The 'ui' camera maps the screen
+  // to (0,0)..(view.w, view.h), so the HUD can sit at the real screen edges. Other cameras (menus)
+  // keep the 960x544 design area centred, with extra room around it on odd-shaped screens.
   const apply = () => {
+    const sw = scene.scale.width;
+    const sh = scene.scale.height;
     for (const cam of scene.cameras.cameras) {
       const world = cam.name === 'world';
-      cam.setSize(scene.scale.width, world ? Math.round(GAME_HEIGHT * view.zoom) : scene.scale.height);
+      cam.setSize(sw, world ? Math.round(sh - CONTROLS_H * view.zoom) : sh);
       cam.setZoom(view.zoom);
-      if (cam.name === 'ui') cam.centerOn(GAME_WIDTH / 2, SCREEN_HEIGHT / 2);
+      if (cam.name === 'ui') cam.centerOn(view.w / 2, view.h / 2);
       else if (!world) cam.centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
     }
     for (const t of texts) t.setResolution(view.zoom);
